@@ -31,9 +31,9 @@
       const f = base.ficha, s = servico(), todos = Regras.horariosDe(f, e.profissionalId), equipe = f.equipe.filter(p => p.atende);
       const opcoes = f.mostrar.qualquerProfissional && equipe.length > 1 ? [{ id: '', nome: 'Qualquer um' }, ...equipe] : equipe;
       const grade = (titulo, lista) => lista.length ? `<h2>${titulo}</h2><div class="grade">${lista.map(t => botao('inicio', t, Regras.emHora(t), `${marcado(e.inicio === t)} ${livre(t) ? '' : 'disabled'}`)).join('')}</div>` : '';
-      const dia = Regras.dias(f, Dados.agora()).find(d => d.dia === e.dia);
+      const dia = Regras.dias(f, Dados.agora(), e.profissionalId).find(d => d.dia === e.dia);
       return `<main>${botao('voltar', 'inicio', '‹ Voltar', 'class="voltar"')}<h1>Quando fica bom?</h1><p>${esc(s.nome)}, ${Regras.duracao(s.minutos)}</p>
-        <div class="escolha"><div>${faixaDaEquipe(opcoes, e.profissionalId)}${faixaDeDias(Regras.dias(f, Dados.agora()), e.dia)}${calendario(Regras.dias(f, Dados.agora()), e.dia)}</div><div>
+        <div class="escolha"><div>${faixaDaEquipe(opcoes, e.profissionalId)}${faixaDeDias(Regras.dias(f, Dados.agora(), e.profissionalId), e.dia)}${calendario(Regras.dias(f, Dados.agora(), e.profissionalId), e.dia)}</div><div>
         ${e.aviso ? `<p role="alert"><b>${e.aviso}</b></p>` : ''}${todos.some(livre) ? '' : '<h2>Sem vaga neste dia</h2><p>Este serviço não cabe mais na agenda. Tente outra data.</p>'}
         ${grade('Manhã', todos.filter(t => t < 720))}${grade('Tarde', todos.filter(t => t >= 720))}</div></div></main>
         <footer>${botao('ir', 'dados', e.inicio === null ? 'Escolha um horário' : `Continuar, ${dia.rotulo} às ${Regras.emHora(e.inicio)}`, `class="principal" ${e.inicio === null ? 'disabled' : ''}`)}</footer>`;
@@ -70,7 +70,7 @@
     const equipe = base.ficha.equipe.filter(p => p.atende), qualquer = base.ficha.mostrar.qualquerProfissional && equipe.length > 1;
     const valido = equipe.some(p => p.id === profissionalId) ? profissionalId : qualquer ? '' : equipe[0].id;
     Object.assign(e, { tela: 'horario', servicoId, profissionalId: valido, inicio: null, aviso: '' });
-    const dias = Regras.dias(base.ficha, Dados.agora()).filter(d => !d.feriado);
+    const dias = Regras.dias(base.ficha, Dados.agora(), e.profissionalId).filter(d => !d.feriado);
     e.dia = dias[0].dia;
     for (const d of dias) { e.dia = d.dia; if (Regras.horariosDe(base.ficha, e.profissionalId).some(livre)) break; } // abre no primeiro dia com vaga
   }
@@ -80,7 +80,7 @@
     servico: v => abrirHorario(v, e.profissionalId),
     profissional: v => { e.profissionalId = v; e.aviso = ''; manter(); },
     dia: v => {
-      const motivo = Regras.fechadoPor(base.ficha, v);
+      const motivo = Regras.fechadoPor(base.ficha, v, e.profissionalId);
       e.aviso = motivo ? `Fechado em ${v.split('-').reverse().slice(0, 2).map(Number).join('/')}: ${motivo}.` : '';
       if (!motivo) { e.dia = v; manter(); }
     },

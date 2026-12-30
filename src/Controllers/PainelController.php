@@ -102,17 +102,17 @@ class PainelController extends Controller
         });
     }
 
-    /** Abrir ou voltar a fechar num feriado. Fechar não cancela quem já marcou. */
+    /** Cada profissional decide se trabalha no feriado. Fechar não cancela quem já marcou. */
     public function definirFeriado(): void
     {
         $this->responder(function () {
-            $negocio = $this->negocioDoAdministrador();
+            $negocio = $this->negocioLogado();
             $d = $this->corpo();
             $dia = $this->dia($d['dia'] ?? null);
             if (FeriadoService::nome($dia) === null || !is_bool($d['aberto'] ?? null)) {
                 throw new RegraException('dados-invalidos');
             }
-            FeriadoAberto::definir($negocio['id'], $dia, $d['aberto']);
+            FeriadoAberto::definir($negocio['id'], $this->profissionalPermitido($negocio, $d['profissionalId'] ?? null), $dia, $d['aberto']);
 
             return ['ok' => true];
         });

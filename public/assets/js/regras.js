@@ -20,16 +20,17 @@
   }
   // Nome do feriado, ou '' se for dia comum.
   const feriado = dia => FERIADOS[dia.slice(5)] || (dia === sextaFeiraSanta(Number(dia.slice(0, 4))) ? 'Sexta-feira Santa' : '');
-  // Nome do feriado que mantém o dia fechado; '' se o profissional decidiu abrir.
-  const fechadoPor = (ficha, dia) => (ficha.funcionamento.feriadosAbertos || []).includes(dia) ? '' : feriado(dia);
+  // Nome do feriado que mantém o dia fechado para o profissional; '' se ele decidiu trabalhar.
+  // Sem profissional, basta alguém da equipe trabalhar para o dia abrir.
+  const fechadoPor = (ficha, dia, profissionalId) => ficha.equipe.some(p => (profissionalId ? p.id === profissionalId : p.atende) && p.feriadosAbertos?.includes(dia)) ? '' : feriado(dia);
 
-  function dias(ficha, agora) {
+  function dias(ficha, agora, profissionalId) {
     const lista = [], f = ficha.funcionamento;
     for (let i = 0; i <= f.diasParaFrente; i++) {
       const d = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + i);
       if (!f.dias.includes(d.getDay())) continue;
       const dia = chaveDoDia(d);
-      lista.push({ dia, rotulo: i ? SEMANA[d.getDay()] : 'hoje', numero: d.getDate() + '/' + (d.getMonth() + 1), feriado: fechadoPor(ficha, dia) });
+      lista.push({ dia, rotulo: i ? SEMANA[d.getDay()] : 'hoje', numero: d.getDate() + '/' + (d.getMonth() + 1), feriado: fechadoPor(ficha, dia, profissionalId) });
     }
     return lista;
   }
@@ -53,7 +54,7 @@
   function estaLivre(ficha, reservas, bloqueios, pedido, agora) {
     const { profissionalId, dia, inicio, minutos, ignorar } = pedido, f = ficha.funcionamento, fim = inicio + minutos;
     const [ano, mes, d] = dia.split('-').map(Number), semana = new Date(ano, mes - 1, d).getDay(), hoje = chaveDoDia(agora);
-    if (!f.dias.includes(semana) || fechadoPor(ficha, dia) || dia < hoje) return false;
+    if (!f.dias.includes(semana) || fechadoPor(ficha, dia, profissionalId) || dia < hoje) return false;
     if (dia === hoje && inicio <= agora.getHours() * 60 + agora.getMinutes()) return false;
     if (inicio < emMinutos(f.abre) || fim > emMinutos(f.fecha)) return false;
     const almoco = ficha.equipe.find(p => p.id === profissionalId)?.almoco;

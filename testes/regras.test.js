@@ -19,6 +19,11 @@ test('serviço não atravessa o almoço nem o fechamento', () => {
   assert.equal(livre({ inicio: 1110 }), false);
   assert.equal(livre({ inicio: 1080 }), true);
 });
+test('feriado é decisão de cada profissional', () => {
+  const g = { ...f, equipe: f.equipe.map(x => ({ ...x, feriadosAbertos: x.id === 'p2' ? ['2027-04-21'] : [] })) }, em = (profissionalId, dia = '2027-04-21') => Regras.quemAtende(g, [], [], p({ profissionalId, dia }), agora);
+  assert.deepEqual([em('p1'), em('p2'), em(''), em('p2', '2027-05-01')], [null, 'p2', 'p2', null]);
+  assert.deepEqual([Regras.fechadoPor(g, '2027-04-21'), Regras.fechadoPor(g, '2027-04-21', 'p1')], ['', 'Tiradentes']);
+});
 test('almoço é de cada profissional', () => {
   const g = { ...f, equipe: f.equipe.map((x, i) => ({ ...x, almoco: [[720, 780], [780, 840], null][i] })) }, em = (profissionalId, inicio) => Regras.quemAtende(g, [], [], p({ profissionalId, inicio, minutos: 30 }), agora);
   assert.deepEqual(['p1', 'p2', 'p3'].map(id => [em(id, 720), em(id, 780)]), [[null, 'p1'], ['p2', null], ['p3', 'p3']]);

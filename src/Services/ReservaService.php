@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Config\Database;
 use App\Core\RegraException;
 use App\Models\Bloqueio;
-use App\Models\FeriadoAberto;
 use App\Models\Negocio;
 use App\Models\Reserva;
 
@@ -27,7 +26,6 @@ class ReservaService
             $livres = HorarioService::livres(
                 $negocio,
                 Negocio::semana($negocio['id']),
-                FeriadoAberto::dias($negocio['id'], $pedido['dia']),
                 Negocio::equipe($negocio['id']),
                 [...Reserva::aPartirDe($negocio['id'], $pedido['dia'], true), ...Bloqueio::aPartirDe($negocio['id'], $pedido['dia'])],
                 $pedido + ['minutos' => $servico['minutos']],

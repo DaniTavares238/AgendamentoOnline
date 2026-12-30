@@ -78,12 +78,13 @@ CREATE TABLE funcionamento (
   FOREIGN KEY (negocio_id) REFERENCES negocios (id) ON DELETE CASCADE
 );
 
--- Feriado nacional já vem fechado; aqui ficam os que o profissional decidiu abrir.
+-- Feriado nacional já vem fechado; aqui ficam os dias em que cada profissional decidiu trabalhar.
 CREATE TABLE feriados_abertos (
   negocio_id INT UNSIGNED NOT NULL,
+  profissional_id INT UNSIGNED NOT NULL,
   dia DATE NOT NULL,
-  PRIMARY KEY (negocio_id, dia),
-  FOREIGN KEY (negocio_id) REFERENCES negocios (id) ON DELETE CASCADE
+  PRIMARY KEY (profissional_id, dia),
+  FOREIGN KEY (negocio_id, profissional_id) REFERENCES profissionais (negocio_id, id) ON DELETE CASCADE
 );
 
 CREATE TABLE bloqueios (

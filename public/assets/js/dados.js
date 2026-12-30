@@ -42,7 +42,7 @@
     definirAlmoco: (n, id, almoco) => api('PATCH', `painel/profissionais/${id}/almoco`, { inicio: almoco?.[0] ?? null, fim: almoco?.[1] ?? null }),
     criarAusencia: (n, ausencia) => api('POST', 'painel/ausencias', ausencia),
     excluirAusencia: (n, id) => api('POST', `painel/ausencias/${id}/excluir`, {}),
-    definirFeriado: (n, dia, aberto) => api('POST', 'painel/feriados', { dia, aberto }),
+    definirFeriado: (n, profissionalId, dia, aberto) => api('POST', 'painel/feriados', { profissionalId, dia, aberto }),
     criarUsuario: (n, usuario) => api('POST', 'painel/usuarios', usuario),
     excluirUsuario: (n, id) => api('POST', `painel/usuarios/${id}/excluir`, {}),
     redefinirSenha: (n, id, senha) => api('PATCH', `painel/usuarios/${id}/senha`, { senha }),

@@ -8,19 +8,18 @@ class HorarioService
     /**
      * Profissionais que podem atender o pedido inteiro, na ordem da equipe.
      *
-     * @param array $semana          Negocio::semana()
-     * @param array $feriadosAbertos dias de feriado em que o negócio atende
-     * @param array $ocupados        reservas e bloqueios do dia
+     * @param array $semana   Negocio::semana()
+     * @param array $ocupados reservas e bloqueios do dia
      */
-    public static function livres(array $negocio, array $semana, array $feriadosAbertos, array $equipe, array $ocupados, array $pedido, \DateTimeImmutable $agora): array
+    public static function livres(array $negocio, array $semana, array $equipe, array $ocupados, array $pedido, \DateTimeImmutable $agora): array
     {
-        if (!self::cabeNoDia($negocio, $semana, $feriadosAbertos, $pedido, $agora)) {
+        if (!self::cabeNoDia($negocio, $semana, $pedido, $agora)) {
             return [];
         }
         $fim = $pedido['inicio'] + $pedido['minutos'];
 
         return array_values(array_filter(
-            array_column(array_filter($equipe, fn ($p) => $p['atende'] && !self::noAlmoco($p, $pedido['inicio'], $fim)), 'id'),
+            array_column(array_filter($equipe, fn ($p) => $p['atende'] && !self::folgaNoFeriado($p, $pedido['dia']) && !self::noAlmoco($p, $pedido['inicio'], $fim)), 'id'),
             function ($id) use ($ocupados, $pedido, $fim) {
                 if ($pedido['profissionalId'] !== '' && $pedido['profissionalId'] !== $id) {
                     return false;
@@ -36,16 +35,14 @@ class HorarioService
         ));
     }
 
-    private static function cabeNoDia(array $negocio, array $semana, array $feriadosAbertos, array $pedido, \DateTimeImmutable $agora): bool
+    private static function cabeNoDia(array $negocio, array $semana, array $pedido, \DateTimeImmutable $agora): bool
     {
         ['dia' => $dia, 'inicio' => $inicio, 'minutos' => $minutos] = $pedido;
         $hoje = $agora->format('Y-m-d');
         $limite = $agora->modify('+' . $negocio['dias_para_frente'] . ' days')->format('Y-m-d');
         $horario = $semana[(int) (new \DateTimeImmutable($dia))->format('w')] ?? null;
 
-        $fechadoPorFeriado = FeriadoService::nome($dia) !== null && !in_array($dia, $feriadosAbertos, true);
-
-        if ($horario === null || $fechadoPorFeriado || $dia < $hoje || $dia > $limite) {
+        if ($horario === null || $dia < $hoje || $dia > $limite) {
             return false;
         }
         if ($dia === $hoje && $inicio <= self::emMinutos($agora->format('H:i'))) {
@@ -54,6 +51,12 @@ class HorarioService
         $abre = self::emMinutos($horario['abre']);
 
         return $inicio >= $abre && $inicio + $minutos <= self::emMinutos($horario['fecha']) && ($inicio - $abre) % $negocio['intervalo_minutos'] === 0;
+    }
+
+    /** Feriado vem fechado; cada profissional decide se trabalha. */
+    private static function folgaNoFeriado(array $profissional, string $dia): bool
+    {
+        return FeriadoService::nome($dia) !== null && !in_array($dia, $profissional['feriadosAbertos'], true);
     }
 
     private static function noAlmoco(array $profissional, int $inicio, int $fim): bool

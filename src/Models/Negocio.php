@@ -69,9 +69,12 @@ class Negocio
 
     public static function equipe(int $negocioId): array
     {
+        $feriados = FeriadoAberto::porProfissional($negocioId);
+
         return array_map(
             fn ($p) => ['id' => (string) $p['id'], 'nome' => $p['nome'], 'foto' => $p['foto'], 'atende' => (bool) $p['atende'],
-                'almoco' => $p['almoco_inicio'] === null ? null : [$p['almoco_inicio'], $p['almoco_fim']]],
+                'almoco' => $p['almoco_inicio'] === null ? null : [$p['almoco_inicio'], $p['almoco_fim']],
+                'feriadosAbertos' => $feriados[$p['id']] ?? []],
             Database::consultar(
                 'SELECT id, nome, foto, atende, almoco_inicio, almoco_fim FROM profissionais WHERE negocio_id = :negocio ORDER BY ordem, nome',
                 ['negocio' => $negocioId]
@@ -145,7 +148,6 @@ class Negocio
                 'fecha' => $padrao['fecha'],
                 'intervalo' => $negocio['intervalo_minutos'],
                 'diasParaFrente' => $negocio['dias_para_frente'],
-                'feriadosAbertos' => FeriadoAberto::dias($negocio['id'], self::agora($negocio)->modify('-1 year')->format('Y-m-d')),
             ],
             'servicos' => self::servicos($negocio['id']),
             'equipe' => self::equipe($negocio['id']),

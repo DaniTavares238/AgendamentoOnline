@@ -33,7 +33,7 @@
   const dataComAno = dia => dataCurta(dia) + (dia.slice(0, 4) === hoje().slice(0, 4) ? '' : '/' + dia.slice(0, 4));
   const nomeDoDia = dia => Regras.SEMANA[dataDe(dia).getDay()];
   const atendeNaSemana = dia => base.ficha.funcionamento.dias.includes(dataDe(dia).getDay());
-  const aberto = dia => atendeNaSemana(dia) && !Regras.fechadoPor(base.ficha, dia);
+  const aberto = (dia, id) => atendeNaSemana(dia) && !Regras.fechadoPor(base.ficha, dia, id);
   const diaPorExtenso = dia => dia === hoje() ? 'hoje' : `${nomeDoDia(dia)}, ${dataCurta(dia)}`;
   // Hoje, só quem ainda vai chegar.
   function paraLembrar(dia) {
@@ -63,7 +63,7 @@
     const vazios = Regras.horariosDe(base.ficha, p.id).filter(t => !p.lista.some(r => t >= r.inicio && t < r.inicio + r.minutos)).map(t => ({ inicio: t, vazio: true }));
     const almoco = p.almoco ? [{ inicio: p.almoco[0], almoco: p.almoco }] : [];
     const itens = [...almoco, ...p.lista, ...vazios].sort((a, b) => a.inicio - b.inicio);
-    const situacao = t => !aberto(dia) ? 'Fechado' : ausente ? nomeDoMotivo(ausente) : bloqueado(t) ? 'Bloqueado' : dia < hoje() || (dia === hoje() && t <= minutoAtual) ? 'Encerrado' : 'Livre';
+    const situacao = t => !aberto(dia, p.id) ? 'Fechado' : ausente ? nomeDoMotivo(ausente) : bloqueado(t) ? 'Bloqueado' : dia < hoje() || (dia === hoje() && t <= minutoAtual) ? 'Encerrado' : 'Livre';
     return `<div class="agenda">${itens.map(r => r.almoco ? `<div class="pausa" ${linhas(r.inicio, r.almoco[1] - r.inicio)}><span>${Regras.emHora(r.inicio)}</span><span>Almoço até ${Regras.emHora(r.almoco[1])}</span></div>`
       : r.vazio ? `<div class="vago ${ausente ? 'bloqueado' : situacao(r.inicio).toLowerCase()}" ${linhas(r.inicio, 1)}><span>${Regras.emHora(r.inicio)}</span><span>${situacao(r.inicio)}</span></div>`
       : `<div class="ocupado ${r.status}" ${linhas(r.inicio, r.minutos)}><b>${Regras.emHora(r.inicio)}</b>${botao('abrir', r.id, `<span><b>${esc(r.nome)}</b><small>${esc(r.servico)}${r.status === 'faltou' ? ', faltou' : r.status === 'concluido' ? ', concluído' : ''}</small></span><small>${Regras.duracao(r.minutos)}</small>`, `class="linha" ${e.tela === 'atendimento' && r.id === e.reserva ? 'aria-current="true"' : ''}`)}</div>`).join('')}</div>`;
@@ -77,13 +77,21 @@
     const lembrar = e.dia >= hoje() ? botao('tela', 'lembretes', `<span><b>Lembrar clientes de ${diaPorExtenso(e.dia)}</b><small>${falta ? falta + (falta === 1 ? ' falta avisar' : ' faltam avisar') : lista.length ? 'Todos avisados' : 'Ninguém para lembrar'}</small></span>`, 'class="linha"') : '';
     return `<div class="topo"><div class="dupla">${botao('visao', 'dia', 'Dia', marcado(e.visao === 'dia'))}${botao('visao', 'semana', 'Semana', marcado(e.visao === 'semana'))}</div>${lembrar}<div class="titulo"><h1>${titulo}</h1><p>${detalhe}</p></div></div>`;
   }
-  // Diz por que o dia está fechado e deixa o profissional decidir. Dia que já passou só mostra o motivo.
-  function avisoDeFeriado(dia) {
-    const nome = Regras.feriado(dia);
-    if (!nome || !atendeNaSemana(dia)) return '';
-    const fechado = !aberto(dia), marcados = base.reservas.some(r => r.dia === dia && r.status !== 'cancelado');
-    const texto = dia < hoje() || !ehAdministrador ? '' : fechado ? 'Deseja abrir neste dia?' : `Você abriu neste dia.${marcados ? ' Fechar não cancela quem já marcou.' : ''}`;
-    return `<div class="linha feriado"><span><b>${fechado ? 'Fechado' : 'Feriado'} em ${dataCurta(dia)}: ${nome}</b><small>${texto}</small></span>${dia < hoje() || !ehAdministrador ? '' : botao('feriado', `${dia}:${fechado ? 'abrir' : 'fechar'}`, fechado ? 'Abrir neste dia' : 'Fechar', fechado ? 'class="principal"' : '')}</div>`;
+  // Por que o dia está fechado e a escolha de trabalhar ou não. Uma pessoa e um dia: botão direto. Mais que isso: modal.
+  function avisoDeFeriado(dias, pessoas) {
+    dias = dias.filter(dia => Regras.feriado(dia) && atendeNaSemana(dia));
+    if (!dias.length) return '';
+    const [dia] = dias, [p] = pessoas, varios = dias.length > 1, equipe = base.ficha.equipe.length > 1, trabalham = pessoas.filter(x => aberto(dia, x.id));
+    const titulo = varios ? `${dias.length} feriados nesta semana` : `${trabalham.length ? 'Feriado' : 'Fechado'} em ${dataCurta(dia)}: ${Regras.feriado(dia)}`;
+    const cartao = (texto, acao) => `<div class="linha feriado"><span><b>${titulo}</b><small>${texto}</small></span>${acao}</div>`;
+    if (dias.every(x => x < hoje())) return cartao('', '');
+    if (varios || pessoas.length > 1) {
+      const texto = pessoas.length > 1 ? (trabalham.length ? `Trabalham: ${trabalham.map(x => esc(x.nome)).join(', ')}.` : 'Deseja abrir neste dia?') : dias.map(x => `${dataCurta(x)} ${aberto(x, p.id) ? 'aberto' : 'fechado'}`).join(', ');
+      return cartao(texto, botao('escolherFeriados', dias.join() + ':' + pessoas.map(x => x.id).join(), pessoas.length > 1 ? 'Escolher quem trabalha' : 'Escolher dias', 'class="principal"'));
+    }
+    const abriu = trabalham.length > 0, marcados = base.reservas.some(x => x.dia === dia && x.profissionalId === p.id && x.status !== 'cancelado');
+    return cartao(abriu ? `${equipe ? esc(p.nome) + ' trabalha' : 'Você trabalha'} neste dia.${marcados ? ' Fechar não cancela quem já marcou.' : ''}` : `Deseja abrir neste dia${equipe ? ' para ' + esc(p.nome) : ''}?`,
+      botao('feriado', `${dia}:${p.id}:${abriu ? 'fechar' : 'abrir'}`, abriu ? 'Fechar' : 'Abrir neste dia', abriu ? '' : 'class="principal"'));
   }
   // Férias e folgas de vários dias, com quem já tinha marcado no período para o profissional avisar.
   function ausenciasDe(p) {
@@ -106,13 +114,8 @@
       ${p.almoco ? `<label>Termina<select data-almoco="fim">${opcoes(tempos.filter(t => t > inicio), fim)}</select></label>` : ''}</div>
       <p><small>Vale todos os dias, só para ${esc(p.nome)}. ${marcados ? `<b>${quantas(marcados, 'cliente já marcado', 'clientes já marcados')} nesse horário ${marcados === 1 ? 'continua' : 'continuam'} na agenda.</b>` : 'Os clientes não conseguem marcar nesse horário.'}</small></p>`;
   }
-  // Na semana, a opção aparece qualquer que seja o dia selecionado. Com mais de um feriado, ele escolhe no modal.
-  const feriadosDaSemana = () => Array.from({ length: 7 }, (_, i) => Regras.somarDias(Regras.semanaDe(e.dia).de, i)).filter(dia => dia >= hoje() && Regras.feriado(dia) && atendeNaSemana(dia));
-  function avisoDaSemana() {
-    const lista = feriadosDaSemana();
-    if (lista.length < 2 || !ehAdministrador) return lista.map(avisoDeFeriado).join('');
-    return `<div class="linha feriado"><span><b>${lista.length} feriados nesta semana</b><small>${lista.map(dia => `${dataCurta(dia)} ${aberto(dia) ? 'aberto' : 'fechado'}`).join(', ')}</small></span>${botao('escolherFeriados', '', 'Escolher dias', 'class="principal"')}</div>`;
-  }
+  // Na semana, a opção aparece qualquer que seja o dia selecionado.
+  const feriadosDaSemana = () => Array.from({ length: 7 }, (_, i) => Regras.somarDias(Regras.semanaDe(e.dia).de, i)).filter(dia => dia >= hoje());
   // Fica fora do #app: a atualização da agenda a cada minuto não apaga o que está sendo preenchido.
   function abrirModal(conteudo, aoSalvar) {
     const modal = document.createElement('dialog');
@@ -130,11 +133,14 @@
     document.body.append(modal);
     modal.showModal();
   }
-  function escolherFeriados() {
-    abrirModal(`<h2 id="modal-titulo">Em quais feriados você vai abrir?</h2><p>Marque os dias em que vai atender. Os outros ficam fechados.</p>
-      ${feriadosDaSemana().map(dia => `<label class="marca"><input type="checkbox" value="${dia}" ${aberto(dia) ? 'checked' : ''}><span><b>${nomeDoDia(dia)}, ${dataCurta(dia)}</b><small>${Regras.feriado(dia)}</small></span></label>`).join('')}
+  function escolherFeriados(valor) {
+    const [dias, ids] = valor.split(':').map(x => x.split(',')), porPessoa = ids.length > 1;
+    const opcao = (dia, id, titulo, detalhe) => `<label class="marca"><input type="checkbox" data-dia="${dia}" data-id="${id}" ${aberto(dia, id) ? 'checked' : ''}><span><b>${titulo}</b>${detalhe ? `<small>${detalhe}</small>` : ''}</span></label>`;
+    const quem = ehAdministrador && base.ficha.equipe.length > 1 ? esc(pessoa(ids[0]).nome) : 'você';
+    abrirModal(`<h2 id="modal-titulo">${porPessoa ? `Quem vai trabalhar em ${dataCurta(dias[0])}?` : `Em quais feriados ${quem} vai trabalhar?`}</h2><p>${porPessoa ? `${Regras.feriado(dias[0])}. Quem ficar desmarcado não aparece para o cliente neste dia.` : 'Os dias desmarcados ficam fechados.'}</p>
+      ${porPessoa ? ids.map(id => opcao(dias[0], id, esc(pessoa(id).nome))).join('') : dias.map(dia => opcao(dia, ids[0], `${nomeDoDia(dia)}, ${dataCurta(dia)}`, Regras.feriado(dia))).join('')}
       <p><small>Fechar um dia não cancela quem já marcou.</small></p>`, async modal => {
-      for (const c of modal.querySelectorAll('input')) if (c.checked !== c.defaultChecked) await Dados.definirFeriado(n, c.value, c.checked);
+      for (const c of modal.querySelectorAll('input')) if (c.checked !== c.defaultChecked) await Dados.definirFeriado(n, c.dataset.id, c.dataset.dia, c.checked);
     });
   }
   const campoSenha = (rotulo, nome, uso) => `<label>${rotulo}<input type="password" name="${nome}" autocomplete="${uso}" required ${uso === 'new-password' ? 'minlength="8"' : ''} maxlength="72"></label>`;
@@ -188,20 +194,20 @@
       const escolhido = equipe.find(p => p.id === e.profissionalId);
       const naFaixa = dias().some(d => d.dia === e.dia);
       return `${topo(`<span class="so-celular">Agenda de ${esc(escolhido.nome)}</span><span class="so-desktop maiuscula">${titulo}</span>`, `<span class="so-celular">${naFaixa ? '' : `${nomeDoDia(e.dia)}, ${dataCurta(e.dia)}: `}${resumo(escolhido.lista)}</span><span class="so-desktop">${resumo(equipe.flatMap(p => p.lista))}</span>`)}
-        <div class="so-celular">${faixaDaEquipe(base.ficha.equipe, e.profissionalId)}</div>${faixaDeDias(dias(), e.dia)}${avisoDeFeriado(e.dia)}
+        <div class="so-celular">${faixaDaEquipe(base.ficha.equipe, e.profissionalId)}</div>${faixaDeDias(dias(), e.dia)}${avisoDeFeriado([e.dia], equipe)}
         <div class="quadro" style="--equipe:${equipe.length}">${reguaDeHoras()}${equipe.map(p => `<section class="${p.id === e.profissionalId ? 'escolhido' : ''}"><h2 class="so-desktop">${p.foto ? rosto(p) : ''}<span>${esc(p.nome)}<small>${ausenciaEm(p.id, e.dia) && !p.lista.length ? `${nomeDoMotivo(ausenciaEm(p.id, e.dia))} até ${dataComAno(ausenciaEm(p.id, e.dia).ate)}` : resumo(p.lista)}</small></span></h2>${agendaDe(p)}</section>`).join('')}</div>`;
     },
     // No celular, um cartão por dia; no desktop, os dias lado a lado com as horas alinhadas.
     semana() {
       const { de, ate } = Regras.semanaDe(e.dia), p = pessoa(e.profissionalId);
-      const semana = Array.from({ length: 7 }, (_, i) => Regras.somarDias(de, i)).map(dia => ({ dia, aberto: aberto(dia), lista: doDia(p.id, dia) }));
+      const semana = Array.from({ length: 7 }, (_, i) => Regras.somarDias(de, i)).map(dia => ({ dia, aberto: aberto(dia, p.id), lista: doDia(p.id, dia) }));
       const destaque = d => atendeNaSemana(d.dia) && !d.aberto ? 'dia-feriado' : d.dia === hoje() ? 'dia-hoje' : '';
       const fechado = d => `Fechado${atendeNaSemana(d.dia) ? ': ' + Regras.feriado(d.dia) : ''}`;
       const cartoes = semana.map(d => !atendeNaSemana(d.dia) && !d.lista.length ? `<div class="linha fechado"><b>${nomeDoDia(d.dia)}, ${dataCurta(d.dia)}</b><small>Fechado</small></div>`
         : botao('abrirDia', d.dia, `<span><b>${nomeDoDia(d.dia)}, ${dataCurta(d.dia)}</b><small>${d.aberto && ausenciaEm(p.id, d.dia) ? nomeDoMotivo(ausenciaEm(p.id, d.dia)) + (d.lista.length ? ': ' : '') : ''}${d.lista.length ? d.lista.map(r => Regras.emHora(r.inicio) + ' ' + esc(r.nome.split(' ')[0])).join(', ') : d.aberto ? (ausenciaEm(p.id, d.dia) ? '' : 'Sem clientes') : fechado(d)}</small></span><b>${d.lista.length}</b>`, `class="linha ${destaque(d)}"`)).join('');
       const colunas = semana.filter(d => d.lista.length || atendeNaSemana(d.dia));
       return `${topo(`${dataCurta(de)} a ${dataCurta(ate)}`, `Semana de ${esc(p.nome)}: ${resumo(semana.flatMap(d => d.lista), ate)}`)}
-        <div class="semana-nav">${faixaDaEquipe(base.ficha.equipe, e.profissionalId)}<div class="dupla">${botao('mudarSemana', -7, '‹ Anterior')}${botao('mudarSemana', 7, 'Próxima ›')}</div></div>${avisoDaSemana()}
+        <div class="semana-nav">${faixaDaEquipe(base.ficha.equipe, e.profissionalId)}<div class="dupla">${botao('mudarSemana', -7, '‹ Anterior')}${botao('mudarSemana', 7, 'Próxima ›')}</div></div>${avisoDeFeriado(feriadosDaSemana(), [p])}
         <div class="so-celular">${cartoes}</div>
         <div class="so-desktop"><div class="quadro da-semana" style="--equipe:${colunas.length}">${reguaDeHoras()}${colunas.map(d => `<section class="${destaque(d)}"><h2><span>${nomeDoDia(d.dia)}, ${dataCurta(d.dia)}<small>${d.aberto || d.lista.length ? `${Regras.feriado(d.dia) ? 'Feriado, ' : ''}${d.lista.length} ${d.lista.length === 1 ? 'cliente' : 'clientes'}` : Regras.feriado(d.dia) || 'Fechado'}</small></span></h2>${agendaDe({ ...p, lista: d.lista }, d.dia)}</section>`).join('')}</div></div>`;
     },
@@ -263,7 +269,7 @@
     },
     bloqueios() {
       const inteiro = base.bloqueios.some(b => noDia(b) && b.inicio === null);
-      return `<h1>Horários de ${esc(pessoa(e.profissionalId).nome)}</h1>${faixaDaEquipe(base.ficha.equipe, e.profissionalId)}${almocoDe(pessoa(e.profissionalId))}${ausenciasDe(pessoa(e.profissionalId))}<h2>Bloquear um dia ou horário</h2><p class="so-desktop">Escolha o dia no calendário: ${diaPorExtenso(e.dia)}.</p>${faixaDeDias(dias(), e.dia)}${avisoDeFeriado(e.dia)}${!aberto(e.dia) ? '' : ausenciaEm(e.profissionalId, e.dia) ? `<div class="linha"><span><b>${nomeDoMotivo(ausenciaEm(e.profissionalId, e.dia))} neste dia</b><small>Para liberar, remova o período acima.</small></span></div>` : `<br>
+      return `<h1>Horários de ${esc(pessoa(e.profissionalId).nome)}</h1>${faixaDaEquipe(base.ficha.equipe, e.profissionalId)}${almocoDe(pessoa(e.profissionalId))}${ausenciasDe(pessoa(e.profissionalId))}<h2>Bloquear um dia ou horário</h2><p class="so-desktop">Escolha o dia no calendário: ${diaPorExtenso(e.dia)}.</p>${faixaDeDias(dias(), e.dia)}${avisoDeFeriado([e.dia], [pessoa(e.profissionalId)])}${!aberto(e.dia, e.profissionalId) ? '' : ausenciaEm(e.profissionalId, e.dia) ? `<div class="linha"><span><b>${nomeDoMotivo(ausenciaEm(e.profissionalId, e.dia))} neste dia</b><small>Para liberar, remova o período acima.</small></span></div>` : `<br>
         ${botao('bloquear', '', inteiro ? 'Dia bloqueado. Toque para abrir' : 'Bloquear o dia inteiro', `class="linha" ${marcado(inteiro)}`)}<h2>Ou só alguns horários</h2>
         <div class="grade">${Regras.horariosDe(base.ficha, e.profissionalId).map(t => { const ocupado = base.reservas.some(r => noDia(r) && r.status !== 'cancelado' && t >= r.inicio && t < r.inicio + r.minutos), b = base.bloqueios.some(x => noDia(x) && x.inicio === t); return botao('bloquear', t, Regras.emHora(t), `${marcado(b && !ocupado)} ${ocupado || inteiro ? 'disabled' : ''}`); }).join('')}</div>
         <p><br><small>Riscado: já tem cliente ou o dia está fechado. Bloquear o dia não cancela quem já marcou.</small></p>`}`;
@@ -322,7 +328,7 @@
     status: v => Dados.mudarStatus(n, e.reserva, atual().status === v ? 'marcado' : v),
     cancelar: async () => { await Dados.mudarStatus(n, e.reserva, 'cancelado'); e.tela = 'agenda'; },
     bloquear: v => Dados.alternarBloqueio(n, { profissionalId: e.profissionalId, dia: e.dia, inicio: v === '' ? null : Number(v), minutos: base.ficha.funcionamento.intervalo }),
-    feriado: v => { const [dia, acao] = v.split(':'); return Dados.definirFeriado(n, dia, acao === 'abrir'); }, escolherFeriados,
+    feriado: v => { const [dia, id, acao] = v.split(':'); return Dados.definirFeriado(n, id, dia, acao === 'abrir'); }, escolherFeriados,
     visao: v => { e.visao = v; if (e.tela === 'atendimento') e.tela = 'agenda'; }, abrirDia: v => { e.dia = v; e.visao = 'dia'; },
     mudarSemana: v => {
       const dia = Regras.somarDias(e.dia, Number(v));
