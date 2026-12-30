@@ -1,5 +1,6 @@
 // ÚNICO arquivo que fala com o servidor. As telas só conhecem estas funções.
 (function () {
+  window.AGENDA = JSON.parse(document.getElementById('config').textContent);
   let diferenca = 0; // entre o relógio do negócio (servidor) e o do aparelho
 
   // Corpo Blob vai como está (imagem); o resto vai como JSON.

@@ -17,7 +17,9 @@ class Database
             [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                // O banco recebe o SQL e os valores separados, e recusa dois comandos na mesma consulta.
                 PDO::ATTR_EMULATE_PREPARES => false,
+                PDO::MYSQL_ATTR_MULTI_STATEMENTS => false,
                 // rowCount() conta as linhas encontradas, mesmo quando o valor já era o mesmo.
                 PDO::MYSQL_ATTR_FOUND_ROWS => true,
                 // Depois de esperar a vez na trava, a leitura precisa enxergar o que a outra reserva gravou.

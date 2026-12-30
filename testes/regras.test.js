@@ -1,5 +1,6 @@
 // Rodar na raiz do projeto: node --test testes/regras.test.js
 const test = require('node:test'), assert = require('node:assert');
+const { VALIDAR, formatarTelefone } = require('../public/assets/js/campos.js');
 const Regras = require('../public/assets/js/regras.js'), FICHAS = require('./fichas.js');
 const f = FICHAS.barbearia, agora = new Date(2027, 0, 5, 10, 15); // terça, 5/1/2027, 10h15
 const p = (x = {}) => ({ profissionalId: 'p1', dia: '2027-01-06', inicio: 600, minutos: 60, ...x });
@@ -53,4 +54,16 @@ test('semana vai de segunda a domingo e o mês fecha certo', () => {
 });
 test('qualquer profissional escolhe quem está livre', () => {
   assert.equal(Regras.quemAtende(f, [r], [], p({ profissionalId: '' }), agora), 'p2');
+});
+test('WhatsApp: DDD que existe, celular com 9 ou fixo', () => {
+  const ok = v => VALIDAR.whatsapp(v) === '';
+  assert.deepEqual(['(18) 99999-0000', '+55 18 99999-0000', '(18) 3222-1111'].map(ok), [true, true, true]);
+  assert.deepEqual(['', '1', '(18) 9999-0000', '(20) 99999-0000', '(18) 89999-0000', '(18) 3222-11112'].map(ok), [false, false, false, false, false, false]);
+  assert.equal(VALIDAR.whatsapp('20').jaErrado, true);
+  assert.equal(VALIDAR.whatsapp('(18) 9999').jaErrado, undefined);
+  assert.equal(formatarTelefone('+55 (18) 99999-0000'), '(18) 99999-0000');
+});
+test('e-mail, senha, preço e duração', () => {
+  const ok = (tipo, v) => VALIDAR[tipo](v) === '';
+  assert.deepEqual([ok('email', 'a@b.com'), ok('email', 'a@b'), ok('senha', '12345678'), ok('senha', '1234567'), ok('preco', '0'), ok('preco', '-1'), ok('minutos', '45'), ok('minutos', '47')], [true, false, true, false, true, false, true, false]);
 });

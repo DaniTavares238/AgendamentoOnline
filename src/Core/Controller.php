@@ -8,6 +8,9 @@ use App\Models\Usuario;
 
 abstract class Controller
 {
+    // As mesmas regras de public/assets/js/campos.js: DDD que existe e celular com 9, ou fixo.
+    private const WHATSAPP = '/^(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])(9\d{8}|[2-5]\d{7})$/D';
+
     /** Quem está logado. Preenchido por negocioLogado(). */
     protected array $usuario;
 
@@ -114,7 +117,7 @@ abstract class Controller
         if (strlen($d) > 11 && str_starts_with($d, '55')) {
             $d = substr($d, 2);
         }
-        if (strlen($d) < 10 || strlen($d) > 11) {
+        if (!preg_match(self::WHATSAPP, $d)) {
             throw new RegraException('whatsapp-invalido');
         }
 

@@ -8,6 +8,9 @@ use App\Models\Negocio;
 
 class PaginaController extends Controller
 {
+    // Só roda script nosso: texto malicioso gravado por alguém não vira código na tela de outra pessoa.
+    private const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+
     public function inicio(): void
     {
         if (Negocio::porDominio() !== null) {
@@ -42,7 +45,7 @@ class PaginaController extends Controller
             return;
         }
         $painel = ($apelido === null ? '' : '/' . $negocio['apelido']) . '/painel';
-        $fundo = $negocio['visual']['fundo'] === 'escuro' ? '#151313' : '#ffffff';
+        $fundo = $negocio['visual']['fundo'] === 'escuro' ? '#121212' : '#ffffff';
         header('Content-Type: application/manifest+json; charset=utf-8');
         echo json_encode([
             'id' => $painel, 'name' => 'Agenda ' . $negocio['nome'], 'short_name' => 'Agenda', 'lang' => 'pt-BR',
@@ -72,6 +75,8 @@ class PaginaController extends Controller
             'marca' => ['segmento' => $negocio['segmento'], 'nome' => $negocio['nome'], 'frase' => $negocio['frase'], 'visual' => $negocio['visual']],
         ];
         header('Cache-Control: no-store');
+        header('Content-Security-Policy: ' . self::CSP);
+        header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
         require __DIR__ . '/../Views/app.php';
     }
 

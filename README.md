@@ -51,6 +51,8 @@ testes/       testes das regras de horário
 - **Um sistema para todos os clientes.** Cada negócio é uma linha em `negocios`, achada pelo domínio próprio ou pelo apelido. Toda consulta filtra por `negocio_id`.
 - **Sem horário duplicado.** `reserva_ocupacao` guarda uma linha a cada 5 minutos ocupados, com chave única. Ao cancelar direto no banco, apague também as linhas dela.
 - **Regras de horário em dois lugares.** `public/assets/js/regras.js` monta a tela e `src/Services/HorarioService.php` dá a palavra final. Mudou um, mude o outro.
+- **Campos também.** `public/assets/js/campos.js` mostra o vermelho e o verde na hora; o servidor repete a regra em `src/Core/Controller.php`. Campo novo leva `data-validar`.
+- **SQL sempre com parâmetros** (`:nome`), nunca com valor colado no texto da consulta.
 - **Feriado nacional vem fechado.** Cada profissional decide se trabalha (`feriados_abertos`).
 - **Fechar um dia, tirar férias ou mudar o almoço não cancela** quem já marcou.
 
